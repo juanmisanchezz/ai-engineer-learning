@@ -6,20 +6,35 @@ Proyecto 4 del máster de AI Engineering (thePower), Módulo 5: LangChain.
 
 Chat en la terminal que recuerda la conversación y, cuando le pides resumir un texto, lo lee de la carpeta `textos/` y lo resume en 3 viñetas. Funciona en local con Ollama y el modelo llama3.1, sin pagar ninguna API.
 
-## Ejemplo de uso
+## Conversación de prueba
+
+Al ejecutar `python resumidor.py` sale esta conversación de 3 turnos. Cada turno prueba una cosa:
 
 ```
-Escribe tu mensaje: Hola, me llamo Juanmi
-Hola Juanmi, ¿cómo estás? ¿En qué puedo ayudarte hoy?
-Escribe tu mensaje: Resume el texto chocolate
-* El chocolate llegó a Europa en el siglo XVI y se tomó como bebida hasta el siglo XIX.
+TÚ: Hola, me llamo Juanmi y trabajo en un hotel de Zúrich.
+BOT: Hola Juanmi, encantado de conocerte. ¿Qué te trae a Zúrich? ¿Te gusta trabajar en el hotel? ¿Qué te parece la ciudad?
+
+TÚ: Resume el texto chocolate
+  [herramienta] leer_texto {'nombre': 'chocolate'}
+BOT: * El chocolate llegó a Europa en el siglo XVI y se tomó como bebida hasta el siglo XIX.
 * En 1875, Daniel Peter inventó el chocolate con leche y en 1879, Rodolphe Lindt inventó el conchado.
 * Suiza es uno de los países donde más chocolate se consume por persona, con marcas como Lindt, Toblerone y Cailler.
-Escribe tu mensaje: ¿Cómo me llamo?
-Te llamabas Juanmi.
+
+TÚ: ¿Cómo me llamo, en qué ciudad trabajo y de qué trataba el texto de antes?
+BOT: ¡Claro que sí!
+
+* Me llamas Juanmi.
+* Trabajas en un hotel en la ciudad de Zúrich.
+* El texto anterior trataba sobre el chocolate.
 ```
 
-Capturas de dos ejecuciones en [capturas/](capturas/).
+- **Turno 1:** le doy dos datos, mi nombre y dónde trabajo.
+- **Turno 2:** la herramienta. La línea `[herramienta]` es la traza: el modelo pide `leer_texto` con el nombre del archivo, el programa la ejecuta y la cadena resume el texto en 3 viñetas.
+- **Turno 3:** la memoria. Contesta con datos de los dos turnos anteriores (mi nombre, la ciudad y el tema del texto) sin usar ninguna herramienta: solo los puede sacar de la conversación guardada.
+
+![Conversación de prueba](capturas/conversacion-memoria-herramienta.png)
+
+Con `python resumidor.py --chat` se puede hablar con él a mano.
 
 ## Estructura del proyecto
 
@@ -32,6 +47,7 @@ resumidor-lcel/
 │   ├── chocolate.txt
 │   └── transporte.txt
 └── capturas/
+    ├── conversacion-memoria-herramienta.png
     ├── ejecucion-1.png
     └── ejecucion-2.png
 ```
@@ -52,7 +68,7 @@ resumidor-lcel/
 
 - En la memoria solo se guarda el resumen de 3 viñetas, no el texto entero. Si pregunto por un detalle que no sale en el resumen (por ejemplo "¿Qué es el GA?"), llama3.1 se lo puede inventar
 - La memoria está en RAM: al cerrar el programa se pierde la conversación
-- Al arrancar salen avisos de que `InMemoryChatMessageHistory` está obsoleto. Es la clase que vimos en clase y funciona
+- `InMemoryChatMessageHistory` está marcada como obsoleta en LangChain. Es la clase que vimos en clase y funciona; oculto el aviso para que la salida se lea bien
 
 ## Ejecución
 
@@ -68,9 +84,10 @@ resumidor-lcel/
    ```
 3. Ejecutar:
    ```
-   python resumidor.py
+   python resumidor.py          # la conversación de prueba
+   python resumidor.py --chat   # para hablar con él a mano
    ```
-   Para salir: `Control + C`
+   Para salir del modo `--chat`: `Control + C`
 
 ---
 
@@ -83,6 +100,8 @@ resumidor-lcel/
 - LCEL chain: `prompt | modelo | parser | forzar_3_vinetas` (my own function makes sure the output is exactly 3 bullet points)
 - Tool `leer_texto`: opens `textos/<name>.txt` and returns its content
 - Memory: one `InMemoryChatMessageHistory` per `session_id`; every message, answer and tool call is stored and the model reads the whole history each turn
+
+**Test conversation** (`python resumidor.py`): turn 1 gives my name and city, turn 2 calls the tool (the `[herramienta]` line is the trace of the call) and turn 3 answers with my name, the city and the topic of the text using only the memory, with no tool.
 
 **Decisions**
 
@@ -99,5 +118,6 @@ resumidor-lcel/
 ```
 ollama pull llama3.1
 pip install -r requirements.txt
-python resumidor.py
+python resumidor.py          # test conversation
+python resumidor.py --chat   # free chat
 ```

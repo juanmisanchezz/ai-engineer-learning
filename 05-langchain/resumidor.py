@@ -1,4 +1,7 @@
 """Resumidor: recibe un texto largo y lo resume en 3 viñetas."""
+import sys
+import warnings
+warnings.filterwarnings("ignore")  # avisos de "deprecated" de InMemoryChatMessageHistory
 
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
@@ -57,6 +60,7 @@ def leer_texto(nombre: str) -> str:
 # MODELO CON TOOLS: el mismo modelo, pero sabiendo que puede pedir leer_texto
 modelo_con_tools = modelo.bind_tools([leer_texto])
 
+warnings.filterwarnings("ignore")  # LangChain vuelve a activar sus avisos al importarse
 historiales = {}
 
 def obtener_historial(session_id: str) -> InMemoryChatMessageHistory:
@@ -64,22 +68,35 @@ def obtener_historial(session_id: str) -> InMemoryChatMessageHistory:
         historiales[session_id] = InMemoryChatMessageHistory()
     return historiales[session_id]
 
+def turno(historial, mensaje):
+    """Un turno de la conversación: apunta el mensaje en la libreta, responde y apunta la respuesta."""
+    print("TÚ:", mensaje)
+    historial.add_user_message(mensaje)
+
+    if "resume" in mensaje.lower():
+        respuesta = modelo_con_tools.invoke(historial.messages)
+        historial.add_message(respuesta)
+        for llamada in respuesta.tool_calls:
+            # TRAZA: se ve qué herramienta pide el modelo y con qué argumentos
+            print("  [herramienta]", llamada["name"], llamada["args"])
+            texto = leer_texto.invoke(llamada["args"])
+            resumen = cadena.invoke({"texto": texto})
+            historial.add_message(ToolMessage(content=resumen, tool_call_id=llamada["id"]))
+            historial.add_ai_message(resumen)
+            print("BOT:", resumen, "\n")
+    else:
+        respuesta = modelo.invoke(historial.messages)
+        historial.add_message(respuesta)
+        print("BOT:", respuesta.content, "\n")
+
+
 if __name__ == "__main__":
     historial = obtener_historial("alumno-1")
-    while True:
-        mensaje = input("Escribe tu mensaje: ")
-        historial.add_user_message(mensaje)                             
-
-        if "resume" in mensaje.lower():
-            respuesta = modelo_con_tools.invoke(historial.messages)
-            historial.add_message(respuesta)                    
-            for llamada in respuesta.tool_calls:
-                texto = leer_texto.invoke(llamada["args"])
-                resumen = cadena.invoke({"texto": texto})
-                historial.add_message(ToolMessage(content=resumen, tool_call_id=llamada["id"]))
-                historial.add_ai_message(resumen)
-                print(resumen)                                  
-        else:
-            respuesta = modelo.invoke(historial.messages)
-            historial.add_message(respuesta)
-            print(respuesta.content)
+    # Con --chat se habla con él a mano; sin nada, sale la conversación de prueba
+    if "--chat" in sys.argv:
+        while True:
+            turno(historial, input("Escribe tu mensaje: "))
+    # Conversación de prueba: el turno 3 solo se puede contestar con lo que hay en la memoria
+    turno(historial, "Hola, me llamo Juanmi y trabajo en un hotel de Zúrich.")
+    turno(historial, "Resume el texto chocolate")
+    turno(historial, "¿Cómo me llamo, en qué ciudad trabajo y de qué trataba el texto de antes?")
